@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import shutil
 import signal
+import socket
 import subprocess
 import sys
 import time
@@ -18,7 +19,15 @@ FRONTEND_DIR = ROOT / "frontend"
 LOGS_DIR = ROOT / "logs"
 
 BACKEND_URL = "http://127.0.0.1:8000"
-FRONTEND_URL = "http://localhost:3000"
+
+
+def _pick_free_port(preferred: int = 3005) -> int:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        if s.connect_ex(("127.0.0.1", preferred)) != 0:
+            return preferred
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.bind(("127.0.0.1", 0))
+        return int(s.getsockname()[1])
 SCREENSHOT_PATH = Path(
     r"C:\Users\itsOG\.gemini\antigravity\brain\8e3377e7-d615-46d9-b671-7c28e9a7c3f1\scratch\command_center_verified.png"
 )
@@ -61,8 +70,10 @@ def test_full_stack_live_ui_and_probe():
 
     node_bin = shutil.which("node")
     assert node_bin, "Node.js binary not found"
+    ui_port = _pick_free_port(3005)
+    frontend_url = f"http://localhost:{ui_port}"
     next_proc = subprocess.Popen(
-        [node_bin, "node_modules/next/dist/bin/next", "start", "-p", "3000"],
+        [node_bin, "node_modules/next/dist/bin/next", "start", "-p", str(ui_port)],
         cwd=str(FRONTEND_DIR),
         env=env,
         stdout=subprocess.PIPE,
@@ -87,7 +98,7 @@ def test_full_stack_live_ui_and_probe():
                     raise AssertionError(f"next start exited early:\n{out}")
                 try:
                     bh = client.get(f"{BACKEND_URL}/api/health")
-                    fh = client.get(FRONTEND_URL)
+                    fh = client.get(frontend_url)
                     if bh.status_code == 200 and fh.status_code == 200:
                         svcs = bh.json().get("services", {})
                         if len(svcs) == 5 and all(v.get("http_status") == 200 for v in svcs.values()):
@@ -123,7 +134,7 @@ def test_full_stack_live_ui_and_probe():
             page.on("console", _on_console)
             page.on("pageerror", lambda err: page_errors.append(str(err)))
 
-            page.goto(FRONTEND_URL, wait_until="networkidle")
+            page.goto(frontend_url, wait_until="networkidle")
 
             # Verify brand header, LIVE STREAM badge, and live SSE logs arriving in LogTail
             page.get_by_text("CrashLens · AI Incident Commander").wait_for(timeout=10000)
@@ -198,10 +209,10 @@ def test_full_stack_live_ui_and_probe():
             if proc.stdout:
                 proc.stdout.close()
 
-    # Verify all ports closed cleanly
+    # Verify all test-owned ports closed cleanly
     time.sleep(0.5)
     with httpx.Client(timeout=0.5) as check_client:
-        for port in (3000, 8000, 5001, 5002, 5003, 5004, 5005):
+        for port in (ui_port, 8000, 5001, 5002, 5003, 5004, 5005):
             try:
                 check_client.get(f"http://127.0.0.1:{port}/")
                 raise AssertionError(f"Port {port} remained open after test teardown!")

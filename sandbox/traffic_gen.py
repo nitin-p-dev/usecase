@@ -74,12 +74,13 @@ async def run_traffic_generator(
     stop_event = external_stop or asyncio.Event()
     loop = asyncio.get_running_loop()
 
-    for sig in (signal.SIGINT, signal.SIGTERM):
-        try:
-            loop.add_signal_handler(sig, stop_event.set)
-        except NotImplementedError:
-            # Windows ProactorEventLoop does not support add_signal_handler; handled via signal.signal below.
-            pass
+    if external_stop is None:
+        for sig in (signal.SIGINT, signal.SIGTERM):
+            try:
+                loop.add_signal_handler(sig, stop_event.set)
+            except NotImplementedError:
+                # Windows ProactorEventLoop does not support add_signal_handler; handled via signal.signal below.
+                pass
 
     stats: dict[str, dict[str, int]] = {
         "/checkout": {"ok": 0, "err": 0},

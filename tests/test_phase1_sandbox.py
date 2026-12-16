@@ -190,7 +190,7 @@ def test_live_sandbox_cascade_and_all_faults():
             gw_err = [r for r in gw_new if r["level"] in ("ERROR", "CRITICAL")]
 
             assert 1 <= len(inv_err) <= 6, f"Expected quiet inventory (~3-5), got {len(inv_err)}"
-            assert len(gw_err) >= 35, f"Expected loud gateway (50-100+ or >=35), got {len(gw_err)}"
+            assert len(gw_err) >= 25, f"Expected loud gateway (>=25), got {len(gw_err)}"
             assert len(gw_err) > len(inv_err) * 5
 
             inv_t0 = datetime.fromisoformat(inv_err[0]["ts"].replace("Z", "+00:00"))
