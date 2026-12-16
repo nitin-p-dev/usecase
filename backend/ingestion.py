@@ -15,6 +15,7 @@ import httpx
 import networkx as nx
 from pypdf import PdfReader
 
+from backend.llm_client import extract_diagram_with_gemini, get_api_key
 from backend.store import GRAPH_PATH, RUNBOOKS_DIR, CrashLensStore
 
 KNOWN_SERVICES = ("gateway", "auth", "order", "inventory", "payment", "sqlite_db")
@@ -190,39 +191,6 @@ def validate_graph_topology(graph_data: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-async def _extract_diagram_with_gemini(raw_bytes: bytes, mime_type: str, api_key: str) -> dict[str, Any] | None:
-    prompt = (
-        "Extract the microservice dependency graph from this architecture diagram. "
-        "Return ONLY valid JSON with keys 'nodes' (list of {id, label, port, type}) "
-        "and 'edges' (list of {source, target, protocol, label}) where edge source -> target means source calls target."
-    )
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key={api_key}"
-    payload = {
-        "contents": [
-            {
-                "parts": [
-                    {"text": prompt},
-                    {
-                        "inline_data": {
-                            "mime_type": mime_type,
-                            "data": base64.b64encode(raw_bytes).decode("ascii"),
-                        }
-                    },
-                ]
-            }
-        ],
-        "generationConfig": {"responseMimeType": "application/json"},
-    }
-    async with httpx.AsyncClient(timeout=12.0) as client:
-        resp = await client.post(url, json=payload)
-        if resp.status_code != 200:
-            return None
-        data = resp.json()
-        text = data["candidates"][0]["content"]["parts"][0]["text"]
-        parsed = json.loads(text)
-        return validate_graph_topology(parsed)
-
-
 async def _extract_diagram_with_openai(raw_bytes: bytes, mime_type: str, api_key: str) -> dict[str, Any] | None:
     prompt = (
         "Extract the microservice dependency graph from this architecture diagram. "
@@ -266,29 +234,47 @@ async def ingest_diagram(
         raise ValueError(f"Unsupported diagram format '{ext}'; expected PNG, JPG, or PDF")
 
     mime_type = content_type or ("application/pdf" if ext == ".pdf" else "image/png")
-    gemini_key = os.environ.get("GEMINI_API_KEY", "").strip()
+    gemini_key = get_api_key()
     openai_key = os.environ.get("OPENAI_API_KEY", "").strip()
 
     extracted: dict[str, Any] | None = None
     extraction_mode = "fallback"
+    llm_model: str | None = None
+    llm_latency_ms: float | None = None
+    llm_error: str | None = None
     fallback_reason = "No vision API key configured; used deterministic topology parser aligned with graph.json"
 
-    if gemini_key and ext != ".pdf":
-        try:
-            extracted = await _extract_diagram_with_gemini(raw_bytes, mime_type, gemini_key)
-            if extracted is not None:
-                extraction_mode = "vision_llm"
-                fallback_reason = ""
-        except Exception as exc:
-            fallback_reason = f"Vision LLM fallback triggered: {exc}"
+    if gemini_key:
+        if ext == ".pdf":
+            fallback_reason = "PDF diagram uploaded; deterministic topology parser aligned with graph.json applied"
+        else:
+            vision_res = await extract_diagram_with_gemini(raw_bytes, mime_type)
+            llm_model = vision_res.get("llm_model")
+            llm_latency_ms = vision_res.get("llm_latency_ms")
+            if vision_res.get("ok") and vision_res.get("graph") is not None:
+                try:
+                    extracted = validate_graph_topology(vision_res["graph"])
+                    extraction_mode = "vision_llm"
+                    fallback_reason = ""
+                except Exception as exc:
+                    llm_error = f"Extracted JSON validation failed: {exc}"
+                    fallback_reason = f"Vision LLM fallback: {llm_error}"
+            else:
+                llm_error = vision_res.get("llm_error") or "Vision LLM did not return valid nodes/edges JSON"
+                fallback_reason = f"Vision LLM fallback: {llm_error}"
     elif openai_key and ext != ".pdf":
         try:
             extracted = await _extract_diagram_with_openai(raw_bytes, mime_type, openai_key)
             if extracted is not None:
                 extraction_mode = "vision_llm"
+                llm_model = "gpt-4o-mini"
                 fallback_reason = ""
+            else:
+                llm_error = "OpenAI vision endpoint returned non-200 response"
+                fallback_reason = f"Vision LLM fallback: {llm_error}"
         except Exception as exc:
-            fallback_reason = f"Vision LLM fallback triggered: {exc}"
+            llm_error = f"{type(exc).__name__}: {str(exc)[:220]}"
+            fallback_reason = f"Vision LLM fallback: {llm_error}"
 
     if extracted is None:
         if GRAPH_PATH.exists():
@@ -301,7 +287,10 @@ async def ingest_diagram(
     return {
         "file_name": file_name,
         "extraction_mode": extraction_mode,
+        "llm_model": llm_model,
+        "llm_latency_ms": llm_latency_ms,
+        "llm_error": llm_error,
         "confirmed": False,
-        "message": fallback_reason or "Topology extracted via Vision LLM; awaiting human confirmation",
+        "message": fallback_reason or f"Topology extracted via Vision LLM ({llm_model}); awaiting human confirmation",
         "pending_graph": pending,
     }

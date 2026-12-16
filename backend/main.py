@@ -22,6 +22,7 @@ from backend.ingestion import (
     parse_runbook_bytes,
     validate_graph_topology,
 )
+from backend.llm_client import get_llm_status, verify_llm_connection
 from backend.llm_explainer import explain_rca
 from backend.log_tailer import LogTailer
 from backend.rca_engine import run_rca
@@ -65,6 +66,7 @@ tailer = LogTailer(store=store)
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     load_default_runbooks(store)
+    await verify_llm_connection(force=True)
     tailer.start()
     try:
         yield
@@ -177,10 +179,12 @@ async def api_health():
                     "error": str(exc),
                 }
 
+    llm_status = await get_llm_status()
     return {
         "backend": {"service": "backend", "port": 8000, "status": "healthy", "ts": utc_now_iso_ms()},
         "services": services,
         "incident_state": store.get_incident_state(),
+        **llm_status,
     }
 
 
@@ -250,6 +254,8 @@ async def post_ingest_diagram(file: UploadFile = File(...)):
         {
             "file_name": result["file_name"],
             "extraction_mode": result["extraction_mode"],
+            "llm_model": result.get("llm_model"),
+            "llm_error": result.get("llm_error"),
             "confirmed": False,
         },
     )
@@ -406,6 +412,9 @@ async def run_rca_endpoint():
     rca = await run_rca(store)
     explanation = await explain_rca(rca)
     rca["explanation"] = explanation
+    rca["llm_used"] = bool(explanation.get("llm_used", False))
+    rca["llm_model"] = explanation.get("llm_model")
+    rca["llm_latency_ms"] = explanation.get("llm_latency_ms")
 
     timing = store.record_diagnosis(rca)
     rca["diagnosed_at"] = timing["diagnosed_at"]

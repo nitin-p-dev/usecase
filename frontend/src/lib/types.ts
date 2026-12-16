@@ -48,7 +48,15 @@ export interface IncidentState {
   last_remediation: Record<string, unknown> | null;
 }
 
-export interface HealthResponse {
+export interface LlmHealthStatus {
+  llm_configured: boolean;
+  llm_verified: boolean;
+  llm_model: string | null;
+  llm_latency_ms: number | null;
+  llm_error: string | null;
+}
+
+export interface HealthResponse extends LlmHealthStatus {
   backend: {
     service: string;
     port: number;
@@ -188,6 +196,9 @@ export interface RunbookRef {
 export interface RcaExplanation {
   llm_used: boolean;
   provider: string;
+  llm_model?: string | null;
+  llm_latency_ms?: number | null;
+  llm_error?: string | null;
   summary: string;
   cited_evidence_ids: string[];
 }
@@ -226,6 +237,9 @@ export interface RcaResult {
   runbook_refs: RunbookRef[];
   not_checked: string[];
   explanation?: RcaExplanation;
+  llm_used?: boolean;
+  llm_model?: string | null;
+  llm_latency_ms?: number | null;
   remediation_plan?: RemediationPlanSummary | null;
   summary?: string;
 }

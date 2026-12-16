@@ -30,6 +30,9 @@ export default function IngestionVaultView({
     mode: string;
     fileName: string;
     message: string;
+    llmModel?: string | null;
+    llmLatencyMs?: number | null;
+    llmError?: string | null;
   } | null>(null);
   const [editableJson, setEditableJson] = useState<string>("");
   const [diagError, setDiagError] = useState<string | null>(null);
@@ -50,6 +53,9 @@ export default function IngestionVaultView({
         mode: res.extraction_mode,
         fileName: res.file_name,
         message: res.message,
+        llmModel: res.llm_model ?? null,
+        llmLatencyMs: res.llm_latency_ms ?? null,
+        llmError: res.llm_error ?? null,
       });
       setEditableJson(JSON.stringify(res.pending_graph, null, 2));
       await onGraphUpdated();
@@ -142,13 +148,26 @@ export default function IngestionVaultView({
 
         {diagStatus && (
           <div className="rounded-lg border border-sky-500/35 bg-sky-500/10 p-3 text-xs text-sky-100">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="font-semibold">{diagStatus.fileName}</span>
-              <span className="rounded bg-slate-900 px-2 py-0.5 font-mono text-[11px] text-amber-300">
-                extraction_mode: {diagStatus.mode}
-              </span>
+              <div className="flex items-center gap-1.5">
+                {diagStatus.llmModel && (
+                  <span className="rounded bg-slate-900 px-2 py-0.5 font-mono text-[11px] text-emerald-300">
+                    {diagStatus.llmModel}
+                    {diagStatus.llmLatencyMs != null ? ` (${diagStatus.llmLatencyMs}ms)` : ""}
+                  </span>
+                )}
+                <span className="rounded bg-slate-900 px-2 py-0.5 font-mono text-[11px] text-amber-300">
+                  extraction_mode: {diagStatus.mode}
+                </span>
+              </div>
             </div>
             <p className="mt-1 text-sky-200/90">{diagStatus.message}</p>
+            {diagStatus.llmError && (
+              <p className="mt-1 rounded bg-slate-950/60 px-2 py-1 font-mono text-[11px] text-amber-300">
+                llm_error: {diagStatus.llmError}
+              </p>
+            )}
           </div>
         )}
 

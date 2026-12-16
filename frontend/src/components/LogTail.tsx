@@ -103,13 +103,13 @@ export default function LogTail({
 
       {/* Service Filter Tabs & Search */}
       <div className="space-y-2 border-b border-slate-800 bg-[#0b111d] px-3 py-2">
-        <div className="flex flex-wrap gap-1">
+        <div className="flex flex-nowrap items-center gap-1 overflow-x-auto pb-0.5">
           {SERVICE_TABS.map((svc) => (
             <button
               key={svc}
               type="button"
               onClick={() => setServiceFilter(svc)}
-              className={`rounded px-2 py-0.5 font-mono text-[11px] font-medium transition ${
+              className={`shrink-0 whitespace-nowrap rounded px-2 py-0.5 font-mono text-[11px] font-medium transition ${
                 serviceFilter === svc
                   ? "bg-sky-500/20 text-sky-300 ring-1 ring-sky-500/40"
                   : "text-slate-400 hover:bg-slate-800 hover:text-slate-200"

@@ -39,12 +39,12 @@ interface ServiceNodePayload extends Record<string, unknown> {
 }
 
 const DEFAULT_POSITIONS: Record<string, { x: number; y: number }> = {
-  gateway: { x: 0, y: 120 },
-  auth: { x: 215, y: 15 },
-  order: { x: 215, y: 205 },
-  inventory: { x: 430, y: 135 },
-  payment: { x: 430, y: 280 },
-  sqlite_db: { x: 645, y: 135 },
+  gateway: { x: 0, y: 130 },
+  auth: { x: 230, y: 10 },
+  order: { x: 230, y: 225 },
+  inventory: { x: 460, y: 145 },
+  payment: { x: 460, y: 310 },
+  sqlite_db: { x: 690, y: 145 },
 };
 
 function computeLayout(graph: TopologyGraph): Record<string, { x: number; y: number }> {
@@ -121,28 +121,28 @@ function ServiceFlowNode({ data }: NodeProps<Node<ServiceNodePayload>>) {
 
   return (
     <div
-      className={`min-w-[178px] rounded-xl border-2 px-3 py-2.5 text-slate-100 transition-all ${palette.container}`}
+      className={`min-w-[185px] rounded-xl border-2 px-3.5 py-3 text-slate-100 transition-all ${palette.container}`}
     >
       <Handle type="target" position={Position.Left} className="!h-2.5 !w-2.5 !border-slate-900 !bg-slate-400" />
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5">
           {isDb ? (
-            <Database className="h-3.5 w-3.5 text-slate-300" />
+            <Database className="h-4 w-4 text-slate-300" />
           ) : (
-            <Server className="h-3.5 w-3.5 text-slate-300" />
+            <Server className="h-4 w-4 text-slate-300" />
           )}
-          <span className="text-xs font-bold tracking-tight text-white">{data.nodeId}</span>
+          <span className="text-[14px] font-bold tracking-tight text-white">{data.nodeId}</span>
         </div>
-        {data.port && <span className="font-mono text-[11px] text-slate-400">:{data.port}</span>}
+        {data.port && <span className="font-mono text-[13px] font-semibold text-slate-300">:{data.port}</span>}
       </div>
 
-      <div className="mt-1.5 flex items-center justify-between gap-1.5">
-        <span className={`rounded border px-1.5 py-0.5 text-[10px] font-bold tracking-wide ${palette.pill}`}>
+      <div className="mt-2 flex items-center justify-between gap-2">
+        <span className={`rounded border px-2 py-0.5 text-[11px] font-bold tracking-wide ${palette.pill}`}>
           {palette.badgeText}
         </span>
         {data.httpStatus !== null && (
           <span
-            className={`font-mono text-[11px] font-semibold ${
+            className={`font-mono text-[13px] font-bold ${
               data.httpStatus === 200 ? "text-emerald-300" : "text-rose-300"
             }`}
           >
@@ -152,7 +152,7 @@ function ServiceFlowNode({ data }: NodeProps<Node<ServiceNodePayload>>) {
       </div>
 
       {data.latencyMs !== null && (
-        <div className="mt-1.5 flex items-center justify-between border-t border-white/10 pt-1 font-mono text-[11px] text-slate-300">
+        <div className="mt-2 flex items-center justify-between border-t border-white/10 pt-1.5 font-mono text-[12px] text-slate-200">
           <span>lat: {data.latencyMs.toFixed(1)}ms</span>
           <span>err: {((data.errorRate ?? 0) * 100).toFixed(0)}%</span>
         </div>
@@ -169,7 +169,7 @@ function AutoFitOnGraphChange({ nodeCount }: { nodeCount: number }) {
   useEffect(() => {
     if (nodeCount > 0) {
       const id = setTimeout(() => {
-        void fitView({ padding: 0.14, duration: 200 });
+        void fitView({ padding: 0.12, duration: 200 });
       }, 60);
       return () => clearTimeout(id);
     }
@@ -271,7 +271,7 @@ export default function TopologyGraphView({ graph, servicesHealth, rcaResult }: 
         </div>
       </div>
 
-      <div className="h-[345px] w-full">
+      <div className="h-[360px] w-full">
         <ReactFlowProvider>
           <ReactFlow
             nodes={flowNodes}
@@ -280,7 +280,7 @@ export default function TopologyGraphView({ graph, servicesHealth, rcaResult }: 
             fitView
             minZoom={0.25}
             maxZoom={1.5}
-            fitViewOptions={{ padding: 0.14 }}
+            fitViewOptions={{ padding: 0.12 }}
             proOptions={{ hideAttribution: true }}
             nodesDraggable={false}
             nodesConnectable={false}

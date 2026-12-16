@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import ApprovalModal from "@/components/ApprovalModal";
 import AuditScorecardView from "@/components/AuditScorecardView";
+import CenterIdleStrip from "@/components/CenterIdleStrip";
 import CommandHeader from "@/components/CommandHeader";
 import HealthStrip from "@/components/HealthStrip";
 import IngestionVaultView from "@/components/IngestionVaultView";
@@ -31,6 +32,7 @@ import type {
   AuditEntry,
   GraphStateResponse,
   IncidentState,
+  LlmHealthStatus,
   LogEvent,
   NavTab,
   OperatorRole,
@@ -65,6 +67,7 @@ export default function CrashLensWorkspace() {
 
   const [servicesHealth, setServicesHealth] = useState<Record<string, ServiceHealth>>({});
   const [incidentState, setIncidentState] = useState<IncidentState | null>(null);
+  const [llmStatus, setLlmStatus] = useState<LlmHealthStatus | null>(null);
   const [rcaResult, setRcaResult] = useState<RcaResult | null>(null);
   const [graphState, setGraphState] = useState<GraphStateResponse>(EMPTY_GRAPH);
   const [runbooks, setRunbooks] = useState<RunbookChunk[]>([]);
@@ -80,6 +83,13 @@ export default function CrashLensWorkspace() {
       const res = await fetchHealth();
       setServicesHealth(res.services);
       setIncidentState(res.incident_state);
+      setLlmStatus({
+        llm_configured: Boolean(res.llm_configured),
+        llm_verified: Boolean(res.llm_verified),
+        llm_model: res.llm_model ?? null,
+        llm_latency_ms: res.llm_latency_ms ?? null,
+        llm_error: res.llm_error ?? null,
+      });
       const serverRca = res.incident_state.last_rca;
       if (serverRca) {
         const lastRemPlanId =
@@ -357,7 +367,7 @@ export default function CrashLensWorkspace() {
         role={role}
         onRoleChange={setRole}
         incidentState={incidentState}
-        rcaResult={rcaResult}
+        llmStatus={llmStatus}
         selectedScenario={selectedScenario}
         onScenarioChange={setSelectedScenario}
         autoRca={autoRca}
@@ -409,6 +419,14 @@ export default function CrashLensWorkspace() {
                   onTestUnauthorized={handleTestUnauthorized}
                   busyAction={busyAction}
                 />
+                {!incidentState?.active_scenario && (!rcaResult || rcaResult.verdict !== "identified") && (
+                  <CenterIdleStrip
+                    servicesHealth={servicesHealth}
+                    logCount={logs.length}
+                    busyAction={busyAction}
+                    onInjectFault={handleInjectFault}
+                  />
+                )}
               </div>
 
               {/* RIGHT COLUMN (28%) */}

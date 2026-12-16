@@ -43,7 +43,7 @@ class LogTailer:
         self._lock = threading.Lock()
         self._miner = _build_template_miner()
         self._task: asyncio.Task[None] | None = None
-        self._stop_event = asyncio.Event()
+        self._stop_event: asyncio.Event | None = None
 
     def _mine_template(self, msg: str) -> tuple[str, str]:
         result = self._miner.add_log_message(msg)
@@ -131,23 +131,25 @@ class LogTailer:
     async def _run_loop(self) -> None:
         # Initial load without flooding SSE before subscribers connect
         await self.poll_once(broadcast=False)
-        while not self._stop_event.is_set():
+        stop_event = self._stop_event
+        while stop_event is not None and not stop_event.is_set():
             try:
                 await self.poll_once(broadcast=True)
             except Exception:
                 pass
             try:
-                await asyncio.wait_for(self._stop_event.wait(), timeout=self.poll_interval_sec)
+                await asyncio.wait_for(stop_event.wait(), timeout=self.poll_interval_sec)
             except asyncio.TimeoutError:
                 pass
 
     def start(self) -> None:
         if self._task is None or self._task.done():
-            self._stop_event.clear()
+            self._stop_event = asyncio.Event()
             self._task = asyncio.create_task(self._run_loop())
 
     async def stop(self) -> None:
-        self._stop_event.set()
+        if self._stop_event is not None:
+            self._stop_event.set()
         if self._task is not None:
             self._task.cancel()
             try:

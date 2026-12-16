@@ -43,6 +43,9 @@ export function fetchGraph(): Promise<GraphStateResponse> {
 export async function ingestDiagram(file: File): Promise<{
   file_name: string;
   extraction_mode: "vision_llm" | "fallback";
+  llm_model?: string | null;
+  llm_latency_ms?: number | null;
+  llm_error?: string | null;
   confirmed: boolean;
   message: string;
   pending_graph: TopologyGraph;

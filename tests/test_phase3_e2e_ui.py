@@ -136,9 +136,11 @@ def test_full_stack_live_ui_and_probe():
 
             page.goto(frontend_url, wait_until="networkidle")
 
-            # Verify brand header, LIVE STREAM badge, and live SSE logs arriving in LogTail
+            # Verify brand header, LIVE STREAM badge, unverified LLM badge, idle strip, and live SSE logs
             page.get_by_text("CrashLens · AI Incident Commander").wait_for(timeout=10000)
             page.get_by_text("LIVE STREAM", exact=True).wait_for(timeout=10000)
+            assert page.get_by_test_id("llm-engine-badge").inner_text().strip() == "Deterministic Core"
+            page.get_by_test_id("center-idle-strip").wait_for(timeout=10000)
             page.get_by_text("gateway /checkout").first.wait_for(timeout=15000)
 
             # Inject default scenario 1 (pool_exhaust) from header

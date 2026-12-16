@@ -13,14 +13,14 @@ import {
   Timer,
   Zap,
 } from "lucide-react";
-import type { IncidentState, OperatorRole, RcaResult, ScenarioId } from "@/lib/types";
+import type { IncidentState, LlmHealthStatus, OperatorRole, ScenarioId } from "@/lib/types";
 
 interface CommandHeaderProps {
   sseConnected: boolean;
   role: OperatorRole;
   onRoleChange: (role: OperatorRole) => void;
   incidentState: IncidentState | null;
-  rcaResult: RcaResult | null;
+  llmStatus: LlmHealthStatus | null;
   selectedScenario: ScenarioId;
   onScenarioChange: (scenario: ScenarioId) => void;
   autoRca: boolean;
@@ -45,7 +45,7 @@ export default function CommandHeader({
   role,
   onRoleChange,
   incidentState,
-  rcaResult,
+  llmStatus,
   selectedScenario,
   onScenarioChange,
   autoRca,
@@ -103,7 +103,14 @@ export default function CommandHeader({
 
   const diagLocked = typeof incidentState?.diagnosis_time_sec === "number";
   const recLocked = typeof incidentState?.recovery_time_sec === "number";
-  const llmUsed = Boolean(rcaResult?.explanation?.llm_used);
+  const llmVerified = llmStatus?.llm_verified === true;
+  const llmConfigured = llmStatus?.llm_configured === true;
+  const llmFailed = llmConfigured && !llmVerified;
+  const llmTooltip = llmVerified
+    ? `Verified ${llmStatus?.llm_model ?? "Gemini"} (${llmStatus?.llm_latency_ms?.toFixed(0) ?? "?"}ms)`
+    : llmFailed
+      ? `Gemini verification failed: ${llmStatus?.llm_error || "Probe failed"}`
+      : "No Gemini API key configured; running 100% deterministic RCA";
 
   return (
     <header className="sticky top-0 z-30 border-b border-slate-800/90 bg-[#0b111d]/95 backdrop-blur">
@@ -138,9 +145,20 @@ export default function CommandHeader({
                   />
                   {sseConnected ? "LIVE STREAM" : "RECONNECTING"}
                 </span>
-                <span className="inline-flex items-center gap-1 rounded-full bg-indigo-500/10 px-2 py-0.5 text-[11px] font-medium text-indigo-300 ring-1 ring-indigo-500/30">
+                <span
+                  data-testid="llm-engine-badge"
+                  title={llmTooltip}
+                  className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ${
+                    llmVerified
+                      ? "bg-emerald-500/15 text-emerald-300 ring-emerald-500/35"
+                      : llmFailed
+                        ? "bg-amber-500/15 text-amber-300 ring-amber-500/35"
+                        : "bg-indigo-500/10 text-indigo-300 ring-indigo-500/30"
+                  }`}
+                >
                   <Cpu className="h-3 w-3" />
-                  {llmUsed ? `Core + LLM (${rcaResult?.explanation?.provider})` : "Deterministic Core"}
+                  {llmVerified ? "Core + LLM (Verified)" : "Deterministic Core"}
+                  {llmFailed && <AlertTriangle className="h-3 w-3 text-amber-400" />}
                 </span>
               </div>
             </div>
