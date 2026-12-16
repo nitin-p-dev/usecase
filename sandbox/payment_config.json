@@ -1,0 +1,5 @@
+{
+  "version": "v1",
+  "PAYMENT_TIMEOUT_MS": 2000,
+  "gateway_mode": "live"
+}

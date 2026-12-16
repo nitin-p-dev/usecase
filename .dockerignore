@@ -1,0 +1,12 @@
+.agents/
+.git/
+.pytest_cache/
+**/__pycache__/
+**/*.pyc
+frontend/
+tests/
+logs/*.jsonl
+logs/*.log
+logs/*.db
+logs/*.db-*
+logs/.pids.json

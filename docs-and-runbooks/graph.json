@@ -1,0 +1,130 @@
+{
+  "schema_version": "1.0",
+  "edge_semantics": "directed_call: source -> target means source calls target",
+  "nodes": [
+    {
+      "id": "gateway",
+      "label": "API Gateway",
+      "port": 5001,
+      "type": "service",
+      "log_file": "logs/gateway.jsonl",
+      "health_url": "http://127.0.0.1:5001/health"
+    },
+    {
+      "id": "auth",
+      "label": "Auth Service",
+      "port": 5002,
+      "type": "service",
+      "log_file": "logs/auth.jsonl",
+      "health_url": "http://127.0.0.1:5002/health"
+    },
+    {
+      "id": "order",
+      "label": "Order Service",
+      "port": 5003,
+      "type": "service",
+      "log_file": "logs/order.jsonl",
+      "health_url": "http://127.0.0.1:5003/health"
+    },
+    {
+      "id": "inventory",
+      "label": "Inventory Service",
+      "port": 5004,
+      "type": "service",
+      "log_file": "logs/inventory.jsonl",
+      "health_url": "http://127.0.0.1:5004/health"
+    },
+    {
+      "id": "payment",
+      "label": "Payment Service",
+      "port": 5005,
+      "type": "service",
+      "log_file": "logs/payment.jsonl",
+      "health_url": "http://127.0.0.1:5005/health"
+    },
+    {
+      "id": "sqlite_db",
+      "label": "SQLite Inventory DB",
+      "port": null,
+      "type": "database",
+      "storage": "logs/inventory.db",
+      "health_url": null
+    }
+  ],
+  "edges": [
+    {
+      "source": "gateway",
+      "target": "auth",
+      "protocol": "HTTP",
+      "label": "POST /verify",
+      "timeout_ms": 1500
+    },
+    {
+      "source": "gateway",
+      "target": "order",
+      "protocol": "HTTP",
+      "label": "POST /create",
+      "timeout_ms": 2500
+    },
+    {
+      "source": "order",
+      "target": "inventory",
+      "protocol": "HTTP",
+      "label": "POST /reserve",
+      "timeout_ms": 2000
+    },
+    {
+      "source": "order",
+      "target": "payment",
+      "protocol": "HTTP",
+      "label": "POST /charge",
+      "timeout_ms": 2000
+    },
+    {
+      "source": "inventory",
+      "target": "sqlite_db",
+      "protocol": "SQLite",
+      "label": "Semaphore(5) R/W",
+      "timeout_ms": 500
+    }
+  ],
+  "endpoint_map": {
+    "/checkout": {
+      "method": "POST",
+      "entry_service": "gateway",
+      "authenticated": true,
+      "dependencies": [
+        "auth",
+        "order"
+      ],
+      "transitive_dependencies": [
+        "auth",
+        "order",
+        "inventory",
+        "payment",
+        "sqlite_db"
+      ],
+      "description": "Authenticated checkout flow touching all downstream services"
+    },
+    "/account": {
+      "method": "GET",
+      "entry_service": "gateway",
+      "authenticated": true,
+      "dependencies": [
+        "auth"
+      ],
+      "transitive_dependencies": [
+        "auth"
+      ],
+      "description": "Authenticated user account lookup depending only on Auth"
+    },
+    "/catalog": {
+      "method": "GET",
+      "entry_service": "gateway",
+      "authenticated": false,
+      "dependencies": [],
+      "transitive_dependencies": [],
+      "description": "Public static catalog served by Gateway with zero downstream dependencies"
+    }
+  }
+}

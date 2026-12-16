@@ -1,0 +1,11 @@
+fastapi
+uvicorn[standard]
+httpx
+pydantic
+drain3
+networkx
+pypdf
+python-multipart
+reportlab
+pillow
+pytest
